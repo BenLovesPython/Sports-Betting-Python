@@ -1,0 +1,5 @@
+data.nosync/
+reports/
+.venv*/
+__pycache__/
+.DS_Store
