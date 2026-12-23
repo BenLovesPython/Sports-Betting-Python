@@ -6,6 +6,9 @@ from __future__ import annotations
 
 import html
 import io
+import json
+import os
+import tempfile
 import time
 import warnings
 from contextlib import redirect_stderr, redirect_stdout
@@ -16,9 +19,12 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import requests
 import streamlit as st
 
+from sportsbet import common as SC
 from sportsbet import nba, nfl
+from sportsbet.injuries import norm as name_norm
 from sportsbet.config import DATA, MODELS, NBA_CURRENT, NFL_CURRENT, RAW, REPORTS
 
 warnings.filterwarnings("ignore")
@@ -29,6 +35,46 @@ STATS = {"NBA": nba.TARGETS, "NFL": list(nfl.TARGETS)}
 LINES_FILE = DATA / "my_lines.csv"
 
 st.set_page_config(page_title="Edge Finder", page_icon="🎯", layout="wide")
+
+
+def _secret(key, default=None):
+    try:
+        return st.secrets.get(key, os.environ.get(key, default))
+    except Exception:  # noqa: BLE001 - no secrets.toml locally
+        return os.environ.get(key, default)
+
+
+# View-only mode = Streamlit Cloud: no scraping/training, read the bundle your Mac publishes.
+VIEW_ONLY = (str(_secret("VIEW_ONLY", "")).lower() in ("1", "true", "yes")
+             or not ((MODELS / "nba.joblib").exists() or (MODELS / "nfl.joblib").exists()))
+DATA_URL = _secret("DATA_URL", "https://raw.githubusercontent.com/BenLovesPython/Sports-Betting-Python/data")
+PUB_DIR = Path(tempfile.gettempdir()) / "edge_finder_published"
+
+
+@st.cache_data(ttl=600, show_spinner="Downloading the latest picks...")
+def fetch_published():
+    """Download the bundle from the repo's `data` branch (refreshes every 10 min)."""
+    PUB_DIR.mkdir(exist_ok=True)
+    tok = _secret("GITHUB_TOKEN")  # only needed if the repo is private
+    hdr = {"Authorization": f"token {tok}"} if tok else {}
+    r = requests.get(f"{DATA_URL}/manifest.json", headers=hdr, timeout=30)
+    r.raise_for_status()
+    man = r.json()
+    for name in man["files"]:
+        fr = requests.get(f"{DATA_URL}/{name}", headers=hdr, timeout=60)
+        fr.raise_for_status()
+        (PUB_DIR / name).write_bytes(fr.content)
+    return man
+
+
+MANIFEST = {}
+if VIEW_ONLY:
+    try:
+        MANIFEST = fetch_published()
+    except Exception as e:  # noqa: BLE001
+        st.error(f"Couldn't download the published picks from {DATA_URL} ({type(e).__name__}). "
+                 "Run `python sportsbet.py publish` on your Mac.")
+        st.stop()
 
 st.markdown("""
 <style>
@@ -135,25 +181,38 @@ def _latest(pattern):
     return files[-1] if files else None
 
 
+def report_file(sport, kind):
+    if VIEW_ONLY:
+        f = PUB_DIR / f"{sport.lower()}_{kind}.csv"
+        return f if f.exists() else None
+    return _latest(f"{sport.lower()}_{kind}_*.csv")
+
+
+def published_at():
+    if not MANIFEST:
+        return None
+    return datetime.fromisoformat(MANIFEST["updated"]).astimezone().replace(tzinfo=None)
+
+
 @st.cache_data(show_spinner=False)
 def load_props(sport):
-    f = _latest(f"{sport.lower()}_props_*.csv")
+    f = report_file(sport, "props")
     if f is None:
         return pd.DataFrame(), None
     df = pd.read_csv(f)
     df["sport"] = sport
-    return df, f.stem.split("_")[-1]
+    return df, (f"{published_at():%b %d %H:%M}" if VIEW_ONLY else f.stem.split("_")[-1])
 
 
 @st.cache_data(show_spinner=False)
 def load_teams(sport):
-    f = _latest(f"{sport.lower()}_teams_*.csv")
+    f = report_file(sport, "teams")
     return pd.read_csv(f) if f else pd.DataFrame()
 
 
 @st.cache_data(show_spinner=False)
 def load_injuries(sport):
-    f = _latest(f"{sport.lower()}_injuries_*.csv")
+    f = report_file(sport, "injuries")
     return pd.read_csv(f).fillna("") if f else pd.DataFrame(columns=["player", "team", "designation", "comment", "out"])
 
 
@@ -180,18 +239,22 @@ def game_index(sports):
 
 @st.cache_data(show_spinner=False)
 def load_csv(name):
-    f = REPORTS / name
+    f = (PUB_DIR if VIEW_ONLY else REPORTS) / name
     return pd.read_csv(f) if f.exists() else pd.DataFrame()
 
 
 @st.cache_resource(show_spinner="Loading game logs...")
 def nba_logs():
+    if VIEW_ONLY:
+        return pd.read_parquet(PUB_DIR / "nba_logs.parquet")
     p, t, pos = nba._prep_logs()
     return p
 
 
 @st.cache_resource(show_spinner="Loading game logs...")
 def nfl_logs():
+    if VIEW_ONLY:
+        return pd.read_parquet(PUB_DIR / "nfl_logs.parquet")
     ps, sch = nfl._prep()
     return ps
 
@@ -209,6 +272,8 @@ def player_log(sport, name):
 
 @st.cache_resource(show_spinner=False)
 def nba_matchups():
+    if VIEW_ONLY:
+        return pd.read_parquet(PUB_DIR / "nba_matchups.parquet")
     return nba._load("matchups")
 
 
@@ -296,20 +361,36 @@ with st.sidebar:
     st.markdown("## 🎯 Edge Finder")
     st.caption("NBA + NFL outlier model")
     sports = st.multiselect("Sports", ["NBA", "NFL"], default=["NBA", "NFL"])
-    days = st.slider("NBA days ahead", 0, 3, 1, help="0 = today only")
+    do_predict = do_fetch = do_train = do_full = False
+    days = 1
+    if VIEW_ONLY:
+        pub = published_at()
+        fresh = pub and (datetime.now() - pub).total_seconds() < 26 * 3600
+        st.markdown(f"<div class='status-row'><span class='dot' style='background:{GREEN if fresh else AMBER}'></span>"
+                    f"Picks published <b>{ago(pub)}</b><br>Updates daily at noon from the home computer</div>",
+                    unsafe_allow_html=True)
+        if st.button("🔄 Check for new picks", width="stretch"):
+            st.cache_data.clear()
+            st.cache_resource.clear()
+            st.rerun()
+    else:
+        days = st.slider("NBA days ahead", 0, 3, 1, help="0 = today only")
+        st.markdown("#### Run")
+        c1, c2 = st.columns(2)
+        do_predict = c1.button("🎯 Picks", width="stretch", type="primary",
+                               help="Score upcoming games with the trained models (~1-2 min)")
+        do_fetch = c2.button("🔄 Data", width="stretch", help="Download the latest stats (~1 min)")
+        c3, c4 = st.columns(2)
+        do_train = c3.button("🧠 Train", width="stretch", help="Retrain + backtest (~4 min)")
+        do_full = c4.button("⚡ All", width="stretch", help="Data → train → picks")
+        if st.button("☁️ Publish to cloud", width="stretch", help="Push the current picks to the online dashboard"):
+            from sportsbet import publish
+            run_task("Publishing", [("Publishing picks bundle", publish.publish)])
 
-    st.markdown("#### Run")
-    c1, c2 = st.columns(2)
-    do_predict = c1.button("🎯 Picks", width="stretch", type="primary",
-                           help="Score upcoming games with the trained models (~1-2 min)")
-    do_fetch = c2.button("🔄 Data", width="stretch", help="Download the latest stats (~1 min)")
-    c3, c4 = st.columns(2)
-    do_train = c3.button("🧠 Train", width="stretch", help="Retrain + backtest (~4 min)")
-    do_full = c4.button("⚡ All", width="stretch", help="Data → train → picks")
-
-    st.markdown("#### Status")
+    st.markdown("#### Status" if not VIEW_ONLY else "")
     rows = []
-    for s, mod_file, cur in (("NBA", "nba", f"nba_player_{NBA_CURRENT}"), ("NFL", "nfl", f"nfl_player_{NFL_CURRENT}")):
+    for s, mod_file, cur in ((("NBA", "nba", f"nba_player_{NBA_CURRENT}"), ("NFL", "nfl", f"nfl_player_{NFL_CURRENT}"))
+                             if not VIEW_ONLY else ()):
         data_t = file_age(RAW / f"{cur}.parquet")
         model_t = file_age(MODELS / f"{mod_file}.joblib")
         pick_t = file_age(_latest(f"{mod_file}_props_*.csv"))
@@ -317,7 +398,8 @@ with st.sidebar:
         dot = GREEN if fresh else AMBER
         rows.append(f"<span class='dot' style='background:{dot}'></span><b>{s}</b> · data {ago(data_t)} · "
                     f"model {ago(model_t)} · picks {ago(pick_t)}")
-    st.markdown("<div class='status-row'>" + "<br>".join(rows) + "</div>", unsafe_allow_html=True)
+    if rows:
+        st.markdown("<div class='status-row'>" + "<br>".join(rows) + "</div>", unsafe_allow_html=True)
 
     st.markdown("#### 🧾 Bet slip")
     if st.session_state.slip:
@@ -353,6 +435,34 @@ for s in sports:
         props_all.append(d)
         stamps.append(f"{s} {stamp}")
 props = pd.concat(props_all, ignore_index=True) if props_all else pd.DataFrame()
+
+# ---- your sportsbook lines, scored in-app (works in the cloud too)
+if "lines_df" not in st.session_state:
+    st.session_state.lines_df = (pd.read_csv(LINES_FILE) if (LINES_FILE.exists() and not VIEW_ONLY)
+                                 else pd.DataFrame(columns=["sport", "player", "stat", "line"]))
+
+
+def apply_lines(props, lines):
+    lines = lines.dropna()
+    if props.empty or lines.empty:
+        return props
+    props = props.copy()
+    lk = {(str(r["sport"]).upper(), name_norm(r["player"]), str(r["stat"]).upper()): float(r["line"])
+          for _, r in lines.iterrows()}
+    keys = list(zip(props["sport"].str.upper(), props["PLAYER_NAME"].map(name_norm), props["stat"].str.upper()))
+    hit = np.array([k in lk for k in keys])
+    if not hit.any():
+        return props
+    props.loc[hit, "line"] = [lk[k] for k, h in zip(keys, hit) if h]
+    props.loc[hit, "line_src"] = "book"
+    for (sp, stt), idx in props[hit].groupby(["sport", "stat"]).groups.items():
+        m = _bundle(sp)[stt]
+        props.loc[idx, "p_over"] = m.prob_over(props.loc[idx, "proj"].values, props.loc[idx, "line"].values)
+    props.loc[hit, "pick"] = np.where(props.loc[hit, "p_over"] >= 0.5, "OVER", "UNDER")
+    props.loc[hit, "confidence"] = np.maximum(props.loc[hit, "p_over"], 1 - props.loc[hit, "p_over"])
+    props.loc[hit, "edge"] = props.loc[hit, "proj"] - props.loc[hit, "line"]
+    return props
+
 
 st.markdown(f"<div class='hero'><h1>Edge Finder</h1><span>{' · '.join(stamps) or 'no picks yet'}</span></div>",
             unsafe_allow_html=True)
@@ -449,11 +559,15 @@ def player_panel(r, key):
 
 @st.cache_resource(show_spinner=False)
 def _bundle(sport):
-    from sportsbet import common
-    return common.load(sport.lower())
+    if VIEW_ONLY:
+        z = np.load(PUB_DIR / f"{sport.lower()}_resid.npz")
+        loss = MANIFEST["loss"][sport.lower()]
+        return {k: SC.ResidDist(z[k], loss[k]) for k in z.files}
+    return SC.load(sport.lower())
 
 
 # ============================================================================ tabs
+props = apply_lines(props, st.session_state.lines_df)
 tab_picks, tab_gc, tab_player, tab_games, tab_def, tab_perf, tab_lines = st.tabs(
     ["🎯 Best picks", "🏟️ Game center", "🔍 Player deep dive", "📋 All games", "🛡️ Defense vs position",
      "📈 Model performance", "✍️ My lines"])
@@ -821,10 +935,8 @@ with tab_perf:
 # ---------------------------------------------------------------------------- my lines
 with tab_lines:
     st.markdown("### Enter real sportsbook lines")
-    st.caption("Type the props you see at your book, then click **Score my lines**. Matched picks get a BOOK badge.")
-    if "lines_df" not in st.session_state:
-        st.session_state.lines_df = (pd.read_csv(LINES_FILE) if LINES_FILE.exists()
-                                     else pd.DataFrame(columns=["sport", "player", "stat", "line"]))
+    st.caption("Type the props you see at your book, then click **Score my lines**. Matched picks get a BOOK badge "
+               "everywhere in the app" + (" (lines are kept for this browser session)." if VIEW_ONLY else "."))
     names = sorted(props["PLAYER_NAME"].unique())
     edited = st.data_editor(
         st.session_state.lines_df, num_rows="dynamic", width="stretch", key="lines_editor",
@@ -837,14 +949,10 @@ with tab_lines:
     l1, l2, _ = st.columns([1, 1, 3])
     if l1.button("🎯 Score my lines", type="primary", width="stretch"):
         edited = edited.dropna()
-        edited.to_csv(LINES_FILE, index=False)
+        if not VIEW_ONLY:
+            edited.to_csv(LINES_FILE, index=False)
         st.session_state.lines_df = edited
-        need = sorted({s.upper() for s in edited["sport"]} & set(sports))
-        if need:
-            run_task("Scoring your lines", steps_for("predict", need, days, lines=str(LINES_FILE)))
-            st.rerun()
-        else:
-            st.warning("Add at least one line for a selected sport.")
+        st.rerun()
     if l2.button("Clear", width="stretch"):
         st.session_state.lines_df = pd.DataFrame(columns=["sport", "player", "stat", "line"])
         LINES_FILE.unlink(missing_ok=True)

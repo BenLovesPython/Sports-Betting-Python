@@ -168,6 +168,16 @@ class StatModel:
         return 1.0 - idx / len(self.resid)
 
 
+class ResidDist:
+    """Just the outcome distribution of a StatModel (enough to score a line); used by the cloud app."""
+
+    def __init__(self, resid, loss):
+        self.resid, self.loss = np.sort(np.asarray(resid, float)), loss
+
+    _scale = StatModel._scale
+    prob_over = StatModel.prob_over
+
+
 def save(obj, name):
     joblib.dump(obj, MODELS / f"{name}.joblib")
 
