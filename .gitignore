@@ -3,3 +3,5 @@ reports/
 .venv*/
 __pycache__/
 .DS_Store
+# iCloud conflict copies like "nba 2.py"
+* [0-9].*
