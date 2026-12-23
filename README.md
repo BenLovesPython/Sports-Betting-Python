@@ -20,6 +20,24 @@ alias sb="~/.venvs/sportsbet/bin/python ~/Documents/python/sportsbet.py"   # opt
 
 Use the sidebar buttons to download data, train and generate picks. **🏟️ Game center** lets you click any game to see the projected score, both teams' injury reports, which positions each defense is soft against, and every prop in that game. Click any pick to see its chart, the model's outcome range, history vs the opponent and (NBA) defender matchups, then add it to your bet slip. Other tabs cover projected game scores and spreads, a defense-vs-position heatmap, model backtests, and an editor where you type real sportsbook lines to score.
 
+## Online dashboard (Streamlit Community Cloud)
+
+The hosted app is **view-only**. stats.nba.com blocks cloud servers, so your Mac does the scraping and training, and the cloud app reads the results.
+
+- **Every day at 12:00** a launchd job (`~/Library/LaunchAgents/com.edgefinder.daily.plist`) runs `~/.sportsbet/run_daily.sh`. That script pulls `main` into `~/.sportsbet/code`, runs `sportsbet.py daily` (fetch → train → predict → publish), and shows a macOS notification when it's done. If the Mac is asleep at noon, the job runs when it wakes. It can't run while the Mac is shut down.
+- `publish` force-pushes a ~7 MB bundle to the **`data`** branch. That branch is replaced every time, so history doesn't grow.
+- The cloud app downloads the bundle from `raw.githubusercontent.com/.../data` and checks for a new one every 10 minutes.
+
+Useful commands:
+```bash
+launchctl kickstart gui/$(id -u)/com.edgefinder.daily     # run the daily job now
+tail -5 ~/.sportsbet/daily_history.log                    # did recent runs succeed?
+~/.venvs/sportsbet/bin/python sportsbet.py publish        # push current picks without re-running
+launchctl bootout gui/$(id -u)/com.edgefinder.daily       # turn the schedule off
+```
+
+If you make the repo **private**, add a GitHub token with read access to the app's secrets on Streamlit Cloud as `GITHUB_TOKEN = "..."`.
+
 ## Command line
 
 ```bash
