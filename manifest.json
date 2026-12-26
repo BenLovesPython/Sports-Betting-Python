@@ -1,0 +1,44 @@
+{
+ "updated": "2026-12-26T18:07:12+00:00",
+ "files": [
+  "nba_props.csv",
+  "nba_teams.csv",
+  "nba_injuries.csv",
+  "nba_backtest.csv",
+  "nba_accuracy.csv",
+  "nba_resid.npz",
+  "nfl_props.csv",
+  "nfl_teams.csv",
+  "nfl_injuries.csv",
+  "nfl_backtest.csv",
+  "nfl_accuracy.csv",
+  "nfl_resid.npz",
+  "nba_logs.parquet",
+  "nba_matchups.parquet",
+  "nfl_logs.parquet"
+ ],
+ "loss": {
+  "nba": {
+   "PTS": "poisson",
+   "REB": "poisson",
+   "AST": "poisson",
+   "FG3M": "poisson",
+   "PRA": "poisson",
+   "TEAM_PTS": "poisson"
+  },
+  "nfl": {
+   "passing_yards": "poisson",
+   "passing_tds": "poisson",
+   "completions": "poisson",
+   "attempts": "poisson",
+   "rushing_yards": "poisson",
+   "carries": "poisson",
+   "receptions": "poisson",
+   "receiving_yards": "poisson",
+   "GAME_margin": "squared_error",
+   "GAME_total": "squared_error"
+  }
+ },
+ "nba_season": "2026-27",
+ "nfl_season": 2026
+}
