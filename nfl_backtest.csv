@@ -1,0 +1,51 @@
+strategy,bets,overs,hit_rate,roi_at_-110,sport,stat,line_type
+"model, conf>=0.55",207,74,0.6280193236714976,0.19894598155467716,NFL,passing_yards,proxy (last-8 avg)
+"model, conf>=0.60",135,47,0.6444444444444445,0.23030303030303031,NFL,passing_yards,proxy (last-8 avg)
+"model, conf>=0.65",55,9,0.6909090909090909,0.31900826446280994,NFL,passing_yards,proxy (last-8 avg)
+always OVER,291,291,0.47766323024054985,-0.08809746954076852,NFL,passing_yards,proxy (last-8 avg)
+always UNDER,291,0,0.5223367697594502,-0.0028116213683223815,NFL,passing_yards,proxy (last-8 avg)
+"model, conf>=0.55",229,24,0.6855895196506551,0.3088527193330686,NFL,passing_tds,proxy (last-8 avg)
+"model, conf>=0.60",175,12,0.7257142857142858,0.38545454545454544,NFL,passing_tds,proxy (last-8 avg)
+"model, conf>=0.65",122,3,0.7295081967213115,0.3926974664679582,NFL,passing_tds,proxy (last-8 avg)
+always OVER,329,329,0.3981762917933131,-0.23984526112185686,NFL,passing_tds,proxy (last-8 avg)
+always UNDER,329,0,0.601823708206687,0.14893617021276595,NFL,passing_tds,proxy (last-8 avg)
+"model, conf>=0.55",244,90,0.6147540983606558,0.17362146050670632,NFL,completions,proxy (last-8 avg)
+"model, conf>=0.60",173,55,0.6242774566473989,0.19180241723594318,NFL,completions,proxy (last-8 avg)
+"model, conf>=0.65",94,29,0.6702127659574468,0.27949709864603484,NFL,completions,proxy (last-8 avg)
+always OVER,320,320,0.4625,-0.11704545454545459,NFL,completions,proxy (last-8 avg)
+always UNDER,320,0,0.5375,0.02613636363636358,NFL,completions,proxy (last-8 avg)
+"model, conf>=0.55",207,59,0.6086956521739131,0.16205533596837945,NFL,attempts,proxy (last-8 avg)
+"model, conf>=0.60",144,33,0.625,0.19318181818181815,NFL,attempts,proxy (last-8 avg)
+"model, conf>=0.65",95,14,0.6526315789473685,0.24593301435406695,NFL,attempts,proxy (last-8 avg)
+always OVER,299,299,0.45819397993311034,-0.12526603830951658,NFL,attempts,proxy (last-8 avg)
+always UNDER,299,0,0.5418060200668896,0.034356947400425684,NFL,attempts,proxy (last-8 avg)
+"model, conf>=0.55",985,87,0.6456852791878173,0.23267189663128743,NFL,rushing_yards,proxy (last-8 avg)
+"model, conf>=0.60",760,55,0.6539473684210526,0.24844497607655502,NFL,rushing_yards,proxy (last-8 avg)
+"model, conf>=0.65",487,26,0.6529774127310062,0.24659324248646625,NFL,rushing_yards,proxy (last-8 avg)
+always OVER,1222,1222,0.3903436988543372,-0.25479839309626545,NFL,rushing_yards,proxy (last-8 avg)
+always UNDER,1222,0,0.6096563011456628,0.1638893021871745,NFL,rushing_yards,proxy (last-8 avg)
+"model, conf>=0.55",663,198,0.6681749622926093,0.27560674619498143,NFL,carries,proxy (last-8 avg)
+"model, conf>=0.60",470,148,0.7106382978723405,0.3566731141199226,NFL,carries,proxy (last-8 avg)
+"model, conf>=0.65",322,90,0.7360248447204969,0.40513833992094855,NFL,carries,proxy (last-8 avg)
+always OVER,830,830,0.4506024096385542,-0.13975903614457832,NFL,carries,proxy (last-8 avg)
+always UNDER,830,0,0.5493975903614458,0.04884994523548736,NFL,carries,proxy (last-8 avg)
+"model, conf>=0.55",2010,352,0.6313432835820896,0.2052917232021709,NFL,receptions,proxy (last-8 avg)
+"model, conf>=0.60",1413,173,0.6525123849964615,0.24570546226597179,NFL,receptions,proxy (last-8 avg)
+"model, conf>=0.65",827,80,0.6904474002418379,0.31812685500714527,NFL,receptions,proxy (last-8 avg)
+always OVER,2747,2747,0.4208227156898435,-0.19661117913757162,NFL,receptions,proxy (last-8 avg)
+always UNDER,2747,0,0.5791772843101566,0.10570208822848062,NFL,receptions,proxy (last-8 avg)
+"model, conf>=0.55",2028,152,0.6420118343195266,0.22565895642818715,NFL,receiving_yards,proxy (last-8 avg)
+"model, conf>=0.60",1369,35,0.6712929145361578,0.28155920047811933,NFL,receiving_yards,proxy (last-8 avg)
+"model, conf>=0.65",848,7,0.6981132075471698,0.33276157804459683,NFL,receiving_yards,proxy (last-8 avg)
+always OVER,2656,2656,0.3930722891566265,-0.24958926615553126,NFL,receiving_yards,proxy (last-8 avg)
+always UNDER,2656,0,0.6069277108433735,0.15868017524644032,NFL,receiving_yards,proxy (last-8 avg)
+"model, conf>=0.52",192,88,0.5,-0.04545454545454549,NFL,spread,REAL Vegas closing line
+"model, conf>=0.55",132,62,0.4696969696969697,-0.10330578512396697,NFL,spread,REAL Vegas closing line
+"model, conf>=0.58",92,45,0.4673913043478261,-0.10770750988142297,NFL,spread,REAL Vegas closing line
+always OVER,231,231,0.4805194805194805,-0.08264462809917357,NFL,spread,REAL Vegas closing line
+always UNDER,231,0,0.5194805194805194,-0.008264462809917343,NFL,spread,REAL Vegas closing line
+"model, conf>=0.52",203,126,0.43842364532019706,-0.16300940438871475,NFL,total,REAL Vegas closing line
+"model, conf>=0.55",117,72,0.41025641025641024,-0.2167832167832168,NFL,total,REAL Vegas closing line
+"model, conf>=0.58",84,55,0.3333333333333333,-0.36363636363636365,NFL,total,REAL Vegas closing line
+always OVER,240,240,0.5208333333333334,-0.0056818181818182245,NFL,total,REAL Vegas closing line
+always UNDER,240,0,0.4791666666666667,-0.08522727272727272,NFL,total,REAL Vegas closing line
