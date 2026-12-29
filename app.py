@@ -13,6 +13,7 @@ import time
 import warnings
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +72,16 @@ MANIFEST = {}
 if VIEW_ONLY:
     try:
         MANIFEST = fetch_published()
+        # Every reader below caches its result. When a NEW bundle arrives, drop those caches
+        # (otherwise the server keeps showing the first bundle it ever loaded).
+        import sportsbet as _pkg
+        seen = getattr(_pkg, "_published_version", None)
+        if seen != MANIFEST["updated"]:
+            if seen is not None:
+                st.cache_data.clear()
+                st.cache_resource.clear()
+                MANIFEST = fetch_published()
+            _pkg._published_version = MANIFEST["updated"]
     except Exception as e:  # noqa: BLE001
         st.error(f"Couldn't download the published picks from {DATA_URL} ({type(e).__name__}). "
                  "Run `python sportsbet.py publish` on your Mac.")
@@ -191,7 +202,8 @@ def report_file(sport, kind):
 def published_at():
     if not MANIFEST:
         return None
-    return datetime.fromisoformat(MANIFEST["updated"]).astimezone().replace(tzinfo=None)
+    # Shown in Eastern time (the cloud server runs on UTC).
+    return datetime.fromisoformat(MANIFEST["updated"]).astimezone(ZoneInfo("America/New_York"))
 
 
 @st.cache_data(show_spinner=False)
@@ -322,10 +334,14 @@ def file_age(path):
     return datetime.fromtimestamp(Path(path).stat().st_mtime)
 
 
+def age_seconds(ts):
+    return (datetime.now(ts.tzinfo) - ts).total_seconds()
+
+
 def ago(ts):
     if ts is None:
         return "never"
-    s = (datetime.now() - ts).total_seconds()
+    s = age_seconds(ts)
     if s < 3600:
         return f"{int(s // 60)} min ago"
     if s < 86400:
@@ -365,9 +381,9 @@ with st.sidebar:
     days = 1
     if VIEW_ONLY:
         pub = published_at()
-        fresh = pub and (datetime.now() - pub).total_seconds() < 26 * 3600
+        fresh = pub and age_seconds(pub) < 26 * 3600
         st.markdown(f"<div class='status-row'><span class='dot' style='background:{GREEN if fresh else AMBER}'></span>"
-                    f"Picks published <b>{ago(pub)}</b><br>Updates daily at noon from the home computer</div>",
+                    f"Picks published <b>{ago(pub)}</b> ({pub:%a %b %d, %-I:%M %p} ET)<br>Updates daily at noon from the home computer</div>",
                     unsafe_allow_html=True)
         if st.button("🔄 Check for new picks", width="stretch"):
             st.cache_data.clear()
